@@ -27,6 +27,7 @@ cp .env.example .env
 ```
 
 Then, edit `.env` and provide:
+
 -   `DISCORD_TOKEN`: Your Discord bot token.
 -   `DISCORD_CLIENT_ID`: Your bot's client ID.
 -   `DISCORD_GUILD_ID`: The ID of the Discord server (guild) where the bot will operate.
@@ -87,7 +88,6 @@ Simply create a new release in GitHub and the website will be automatically depl
 
 > [!NOTE]
 > Always create releases from the `main` branch to ensure all tested changes are included in the deployment.
-
 
 **Deploy script used in Forge:**
 
