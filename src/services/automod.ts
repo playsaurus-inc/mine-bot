@@ -18,6 +18,9 @@ const IGNORED_DISCORD_ERRORS = new Set([
 	RESTJSONErrorCodes.CannotSendMessagesToThisUser,
 ]);
 
+/** How long (ms) after catching a spammer their further spam is only deleted */
+const SPAM_CAUGHT_WINDOW_MS = 10_000;
+
 const AUTO_BAN_WORDS = ['nigger', 'nigga', 'jew', 'n1gger', 'n!gger'];
 
 /**
@@ -44,6 +47,9 @@ export class ModerationService {
 
 	/** Tracks the last post time per channel per user for cross-channel spam detection */
 	private _channelsPostedIn: Record<string, Record<string, number>> = {};
+
+	/** Tracks when each user was last caught spamming */
+	private _spamCaughtAt: Record<string, number> = {};
 
 	/**
 	 * Returns the audit-log channel for the given message's guild.
@@ -173,7 +179,7 @@ export class ModerationService {
 				userId: message.author.id,
 			});
 			await message.delete().catch(handleDiscordError);
-			message.member
+			await message.member
 				?.send(
 					'You have been banned from the Mr. Mine Discord for posting racist comments.',
 				)
@@ -189,6 +195,24 @@ export class ModerationService {
 			});
 			break;
 		}
+	}
+
+	/**
+	 * Marks a user as caught spamming.
+	 *
+	 * @returns false if the user was already caught moments ago.
+	 */
+	private markSpammerCaught(userId: string, currentTime: number): boolean {
+		const caughtAt = this._spamCaughtAt[userId];
+		if (
+			caughtAt !== undefined &&
+			currentTime - caughtAt < SPAM_CAUGHT_WINDOW_MS
+		) {
+			return false;
+		}
+
+		this._spamCaughtAt[userId] = currentTime;
+		return true;
 	}
 
 	/**
@@ -224,6 +248,12 @@ export class ModerationService {
 
 		if (ModerationService.hasModPerms(message)) return;
 
+		// Messages posted while the ban is in progress can outlive it
+		if (!this.markSpammerCaught(userId, currentTime)) {
+			await message.delete().catch(handleDiscordError);
+			return;
+		}
+
 		audit('moderation.rapid_message_spam', {
 			action: 'ban',
 			channelId: message.channel.id,
@@ -233,12 +263,16 @@ export class ModerationService {
 			windowMs: 8_000,
 		});
 		await message.delete().catch(handleDiscordError);
-		message.member
+		await message.member
 			?.send('You have been banned for spamming')
 			.catch(handleDiscordError);
 		message.member
 			?.ban({ deleteMessageSeconds: 7 * 24 * 60 * 60, reason: 'spamming' })
-			.catch(console.error);
+			.catch((error) => {
+				console.error(error);
+				// Lets the next spam message retry the ban
+				delete this._spamCaughtAt[userId];
+			});
 		ModerationService.getAuditChannel(message)?.send({
 			content: `Banned <@${message.member?.id}> for spamming (posting 6 messages within 8 seconds)`,
 		});
@@ -286,6 +320,12 @@ export class ModerationService {
 
 		if (ModerationService.hasModPerms(message)) return;
 
+		// Messages posted while the ban is in progress can outlive it
+		if (!this.markSpammerCaught(userId, currentTime)) {
+			await message.delete().catch(handleDiscordError);
+			return;
+		}
+
 		audit('moderation.cross_channel_spam', {
 			action: 'ban',
 			channelIds: keys,
@@ -294,12 +334,16 @@ export class ModerationService {
 			windowMs: 10_000,
 		});
 		await message.delete().catch(handleDiscordError);
-		message.member
+		await message.member
 			?.send('You have been banned for spamming')
 			.catch(handleDiscordError);
 		message.member
 			?.ban({ deleteMessageSeconds: 7 * 24 * 60 * 60, reason: 'spamming' })
-			.catch(console.error);
+			.catch((error) => {
+				console.error(error);
+				// Lets the next spam message retry the ban
+				delete this._spamCaughtAt[userId];
+			});
 		ModerationService.getAuditChannel(message)?.send({
 			content: `Banned <@${message.member?.id}> for spamming (posting to 4 different channels within 10 seconds). Message content: \`\`\`${message.content}\`\`\``,
 		});
@@ -329,6 +373,12 @@ export class ModerationService {
 			const mostRecent = Math.max(...timestamps);
 			if (mostRecent < oneHourAgo) {
 				delete this._channelsPostedIn[userId];
+			}
+		}
+
+		for (const userId in this._spamCaughtAt) {
+			if ((this._spamCaughtAt[userId] ?? 0) < oneHourAgo) {
+				delete this._spamCaughtAt[userId];
 			}
 		}
 
