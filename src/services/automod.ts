@@ -21,7 +21,7 @@ const IGNORED_DISCORD_ERRORS = new Set([
 /** How long (ms) after catching a spammer their further spam is only deleted */
 const SPAM_CAUGHT_WINDOW_MS = 10_000;
 
-const AUTO_BAN_WORDS = ['nigger', 'nigga', 'jew', 'n1gger', 'n!gger'];
+const AUTO_BAN_WORDS = ['nigger', 'nigga', 'n1gger', 'n!gger'];
 
 /**
  * Silently ignores expected Discord API errors (e.g. message already deleted, DMs disabled)
