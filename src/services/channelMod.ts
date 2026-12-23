@@ -44,7 +44,7 @@ export class ChannelModService {
 				'Checkout this game I am playing https://play.google.com',
 			)
 		) {
-			await message.delete();
+			if (!(await this.deleteMessage(message))) return;
 			audit('moderation.google_play_spam', {
 				action: 'delete',
 				channelId: message.channel.id,
@@ -63,7 +63,7 @@ export class ChannelModService {
 		if (message.content.toLowerCase().startsWith('report:')) return;
 		if (hasModPerms(message)) return;
 
-		await message.delete();
+		if (!(await this.deleteMessage(message))) return;
 		audit('channel.bug_report_rejected', {
 			channelId: message.channel.id,
 			guildId: message.guildId,
@@ -102,7 +102,7 @@ export class ChannelModService {
 			return;
 		if (hasModPerms(message)) return;
 
-		await message.delete();
+		if (!(await this.deleteMessage(message))) return;
 		audit('channel.mobile_bug_report_rejected', {
 			channelId: message.channel.id,
 			guildId: message.guildId,
@@ -136,8 +136,12 @@ export class ChannelModService {
 
 		const lc = message.content.toLowerCase();
 		if (lc.startsWith('idea:') || lc.startsWith('suggestion:')) {
-			await message.react('\u{1F44D}');
-			await message.react('\u{1F44E}');
+			try {
+				await message.react('\u{1F44D}');
+				await message.react('\u{1F44E}');
+			} catch (error) {
+				handleDiscordError(error);
+			}
 			audit('channel.idea_accepted', {
 				channelId: message.channel.id,
 				guildId: message.guildId,
@@ -148,7 +152,7 @@ export class ChannelModService {
 
 		if (hasModPerms(message)) return;
 
-		await message.delete();
+		if (!(await this.deleteMessage(message))) return;
 		audit('channel.idea_rejected', {
 			channelId: message.channel.id,
 			guildId: message.guildId,
@@ -170,5 +174,18 @@ export class ChannelModService {
 			})
 			.then(console.log)
 			.catch(console.error);
+	}
+
+	/**
+	 * Deletes a message. Returns false if it could not be deleted or was already gone.
+	 */
+	private async deleteMessage(message: Message): Promise<boolean> {
+		try {
+			await message.delete();
+			return true;
+		} catch (error) {
+			handleDiscordError(error);
+			return false;
+		}
 	}
 }
