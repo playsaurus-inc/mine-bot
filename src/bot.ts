@@ -18,7 +18,7 @@ import {
 import { RESTJSONErrorCodes } from 'discord-api-types/v10';
 import { config } from './config.ts';
 import { loadData, persistData } from './data.ts';
-import { ModerationService } from './services/automod.ts';
+import { handleDiscordError, ModerationService } from './services/automod.ts';
 import { ChannelModService } from './services/channelMod.ts';
 import { RoleService } from './services/roles.ts';
 import { SaveService } from './services/saves.ts';
@@ -312,10 +312,12 @@ export class Bot {
 					userId: message.author.id,
 				});
 				autoResponded = true;
-				await message.reply({
-					content:
-						'The red names are the names of players who supported the game. You can get your name in the game with the "Name a Mr.Mine miner" item in the Playsaurus Points Shop: https://app.playsaurus.com/points/items/name-a-mr-mine-miner',
-				});
+				await message
+					.reply({
+						content:
+							'The red names are the names of players who supported the game. You can get your name in the game with the "Name a Mr.Mine miner" item in the Playsaurus Points Shop: https://app.playsaurus.com/points/items/name-a-mr-mine-miner',
+					})
+					.catch(handleDiscordError);
 			} else if (
 				hasQuestionStarter &&
 				(lc.includes('mime') || lc.includes('112'))
@@ -326,9 +328,12 @@ export class Bot {
 					userId: message.author.id,
 				});
 				autoResponded = true;
-				await message.reply({
-					content: "That's Mr. Mime, he's just vibin. He doesn't do anything.",
-				});
+				await message
+					.reply({
+						content:
+							"That's Mr. Mime, he's just vibin. He doesn't do anything.",
+					})
+					.catch(handleDiscordError);
 			} else if (
 				(lc.includes('any') ||
 					lc.includes('give me') ||
@@ -340,11 +345,13 @@ export class Bot {
 					guildId: message.guildId,
 					userId: message.author.id,
 				});
-				await message.reply({
-					content:
-						"The devs randomly create the codes and they typically expire after a few days or uses.\nIf the latest ones in <#764279333262852138> don't work it's unlikely there is any available.\nPlease do not ask for any codes and NEVER ask the devs for codes.",
-				});
-				return;
+				autoResponded = true;
+				await message
+					.reply({
+						content:
+							"The devs randomly create the codes and they typically expire after a few days or uses.\nIf the latest ones in <#764279333262852138> don't work it's unlikely there is any available.\nPlease do not ask for any codes and NEVER ask the devs for codes.",
+					})
+					.catch(handleDiscordError);
 			}
 		}
 
